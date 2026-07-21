@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Robinhood Trading Agent — an autonomous AI that aims, scans, and executes across tokenized equities on Robinhood Chain."
+    />
+    <title>Robinhood Trading Agent</title>
+    <link rel="icon" href="logo.png" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@500;600;700&family=Syne:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              agent: {
+                signal: "#00E8A0",
+                glow: "#5CFFC8",
+                ink: "#060D0B",
+                panel: "#0C1814",
+                grid: "#122820",
+                mist: "#E8FFF6",
+              },
+            },
+            fontFamily: {
+              display: ["Syne", "sans-serif"],
+              body: ["IBM Plex Sans", "sans-serif"],
+              mono: ["IBM Plex Mono", "monospace"],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      :root {
+        --signal: #00e8a0;
+        --glow: #5cffc8;
+        --ink: #060d0b;
+        --panel: #0c1814;
+        --grid: #122820;
+        --mist: #e8fff6;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        background: var(--ink);
+        color: var(--mist);
+        overflow-x: hidden;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background:
+          radial-gradient(ellipse 70% 45% at 85% 8%, #00e8a01a, transparent 55%),
+          radial-gradient(ellipse 55% 40% at 5% 90%, #122820aa, transparent 50%),
+          linear-gradient(165deg, #060d0b 0%, #0a1612 45%, #060d0b 100%);
+      }
+
+      body > * {
+        position: relative;
+        z-index: 1;
+      }
+
+      .agent-grid {
+        background-image:
+          linear-gradient(#00e8a008 1px, transparent 1px),
+          linear-gradient(90deg, #00e8a008 1px, transparent 1px);
+        background-size: 56px 56px;
+      }
+
+      .hero {
+        min-height: 100svh;
+        display: grid;
+        align-items: end;
+      }
+
+      .hero-plane {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+
+      .hero-plane img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 35%;
+        transform: scale(1.05);
+        animation: hero-drift 20s ease-in-out infinite alternate;
+      }
+
+      .hero-veil {
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(180deg, #060d0bcc 0%, #060d0b55 32%, #060d0bee 72%, #060d0b 100%),
+          linear-gradient(95deg, #060d0bf2 0%, #060d0b66 50%, #060d0bcc 100%);
+      }
+
+      .hero-scan {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(
+          180deg,
+          transparent 0%,
+          #00e8a014 48%,
+          transparent 52%
+        );
+        background-size: 100% 220%;
+        animation: scan-sweep 5.5s ease-in-out infinite;
+        mix-blend-mode: screen;
+      }
+
+      .hero-content {
+        position: relative;
+        z-index: 2;
+        padding-bottom: clamp(2.5rem, 8vh, 5rem);
+      }
+
+      .brand-mark {
+        letter-spacing: -0.02em;
+        text-shadow: 0 0 48px #00e8a033;
+      }
+
+      .signal-rule {
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--signal), transparent);
+      }
+
+      .btn-signal {
+        background: var(--signal);
+        color: var(--ink);
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+        box-shadow: 0 0 0 0 #00e8a044;
+      }
+
+      .btn-signal:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 14px 40px #00e8a033;
+      }
+
+      .btn-ghost {
+        border: 1px solid #00e8a044;
+        background: #060d0b88;
+        backdrop-filter: blur(8px);
+        transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+      }
+
+      .btn-ghost:hover {
+        border-color: var(--signal);
+        background: #00e8a012;
+        transform: translateY(-3px);
+      }
+
+      .marquee-track {
+        animation: marquee 32s linear infinite;
+      }
+
+      .section-label {
+        color: var(--signal);
+        letter-spacing: 0.24em;
+        font-size: 0.72rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-family: "IBM Plex Mono", monospace;
+      }
+
+      .capability {
+        border: 1px solid #00e8a022;
+        background: linear-gradient(165deg, #0c1814ee, #060d0bcc);
+        transition: border-color 0.35s ease, transform 0.35s ease, box-shadow 0.35s ease;
+      }
+
+      .capability:hover {
+        border-color: #00e8a066;
+        transform: translateY(-5px);
+        box-shadow: 0 18px 48px #00000055, 0 0 28px #00e8a014;
+      }
+
+      .stat-panel {
+        border: 1px solid #00e8a022;
+        background: linear-gradient(160deg, #0c1814ee, #060d0cee);
+      }
+
+      .tok-ring {
+        width: min(100%, 240px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: conic-gradient(var(--signal) 0deg 360deg);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 0 40px #00e8a022, 0 0 0 1px #00e8a044;
+      }
+
+      .tok-ring-inner {
+        width: 72%;
+        height: 72%;
+        border-radius: 50%;
+        background: var(--ink);
+        border: 1px solid #00e8a033;
+        display: grid;
+        place-content: center;
+        text-align: center;
+      }
+
+      .deploy-step {
+        border: 1px solid #00e8a01e;
+        background: linear-gradient(180deg, #12282055, #060d0baa);
+        transition: border-color 0.3s ease, transform 0.3s ease;
+      }
+
+      .deploy-step:hover {
+        border-color: #00e8a066;
+        transform: translateY(-4px);
+      }
+
+      .agent-terminal {
+        border: 1px solid #00e8a033;
+        background: #060d0bee;
+        font-family: "IBM Plex Mono", monospace;
+        box-shadow: 0 0 50px #00e8a012;
+      }
+
+      .terminal-cursor {
+        display: inline-block;
+        width: 0.55em;
+        height: 1.05em;
+        margin-left: 2px;
+        background: var(--signal);
+        vertical-align: text-bottom;
+        animation: blink 1s step-end infinite;
+      }
+
+      .reveal {
+        opacity: 0;
+        transform: translateY(28px);
+        transition: opacity 0.8s ease, transform 0.8s ease;
+      }
+
+      .reveal.visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .node-stamp {
+        position: fixed;
+        z-index: 9998;
+        pointer-events: none;
+        width: 44px;
+        height: 44px;
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.3);
+        filter: drop-shadow(0 0 8px #00e8a0aa);
+        animation: node-stamp-in 1.25s ease-out forwards;
+        color: var(--signal);
+      }
+
+      .node-stamp svg {
+        width: 100%;
+        height: 100%;
+      }
+
+      #agent-cursor {
+        position: fixed;
+        left: 0;
+        top: 0;
+        z-index: 9999;
+        display: none;
+        pointer-events: none;
+        width: 26px;
+        height: 26px;
+        transform: translate(-50%, -50%);
+        filter: drop-shadow(0 0 6px #00e8a0aa);
+        transition: width 0.12s ease, height 0.12s ease, transform 0.08s ease;
+      }
+
+      #agent-cursor.is-hovering {
+        width: 34px;
+        height: 34px;
+        transform: translate(-50%, -50%) scale(1.08);
+      }
+
+      #agent-cursor.is-press {
+        transform: translate(-50%, -50%) scale(0.72);
+      }
+
+      .pulse-dot {
+        animation: pulse-dot 1.8s ease-in-out infinite;
+      }
+
+      .float-slow {
+        animation: float-slow 5.5s ease-in-out infinite;
+      }
+
+      .logo-glow {
+        animation: logo-glow 3.5s ease-in-out infinite;
+      }
+
+      .status-pulse {
+        animation: status-pulse 2.4s ease-in-out infinite;
+      }
+
+      .tweet-embed {
+        display: flex;
+        justify-content: center;
+        min-height: 420px;
+      }
+
+      .tweet-embed .twitter-tweet {
+        margin: 0 !important;
+      }
+
+      @keyframes hero-drift {
+        from {
+          transform: scale(1.05) translateY(0);
+        }
+        to {
+          transform: scale(1.09) translateY(-1.5%);
+        }
+      }
+
+      @keyframes scan-sweep {
+        0%,
+        100% {
+          background-position: 0% 0%;
+        }
+        50% {
+          background-position: 0% 100%;
+        }
+      }
+
+      @keyframes marquee {
+        to {
+          transform: translateX(-50%);
+        }
+      }
+
+      @keyframes float-slow {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-10px);
+        }
+      }
+
+      @keyframes logo-glow {
+        0%,
+        100% {
+          box-shadow: 0 0 0 0 #00e8a033;
+        }
+        50% {
+          box-shadow: 0 0 28px 4px #00e8a044;
+        }
+      }
+
+      @keyframes pulse-dot {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.5;
+          transform: scale(0.85);
+        }
+      }
+
+      @keyframes status-pulse {
+        0%,
+        100% {
+          opacity: 0.7;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+
+      @keyframes node-stamp-in {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(0.2);
+        }
+        18% {
+          opacity: 1;
+          transform: translate(-50%, -50%) scale(1.2);
+        }
+        35% {
+          transform: translate(-50%, -50%) scale(0.92);
+        }
+        50% {
+          opacity: 1;
+          transform: translate(-50%, -50%) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -65%) scale(1.05);
+        }
+      }
+
+      @media (pointer: fine) {
+        body,
+        a,
+        button {
+          cursor: none !important;
+        }
+        #agent-cursor {
+          display: block;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body class="font-body selection:bg-agent-signal selection:text-agent-ink">
+    <header
+      class="sticky top-0 z-50 border-b border-agent-signal/15 bg-agent-ink/80 backdrop-blur-xl"
+    >
+      <nav
+        class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6"
+      >
+        <a href="#top" class="flex items-center gap-3" aria-label="Robinhood Trading Agent home">
+          <span
+            class="logo-glow relative grid h-10 w-10 place-items-center overflow-hidden rounded-lg border border-agent-signal/40 bg-agent-signal"
+          >
+            <img
+              src="logo.png"
+              alt="Robinhood Trading Agent logo"
+              class="h-full w-full object-cover"
+            />
+          </span>
+          <span class="font-display text-lg font-extrabold tracking-tight text-agent-mist sm:text-xl">
+            Dregwise
+          </span>
+        </a>
+        <div
+          class="hidden items-center gap-7 text-sm font-bold uppercase tracking-wider text-agent-mist/70 lg:flex"
+        >
+          <a href="#agent" class="transition hover:text-agent-signal">Agent</a>
+          <a href="#signal" class="transition hover:text-agent-signal">Signal</a>
+          <a href="#capabilities" class="transition hover:text-agent-signal">Capabilities</a>
+          <a href="#tokenomics" class="transition hover:text-agent-signal">Tokenomics</a>
+          <a href="#deploy" class="transition hover:text-agent-signal">Deploy</a>
+          <a href="#chart" class="transition hover:text-agent-signal">Chart</a>
+        </div>
+        <a
+          href="https://app.uniswap.org/swap?chain=robinhood&outputCurrency=0xcomingsoon"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn-signal rounded-md px-5 py-2.5 text-sm font-extrabold uppercase tracking-wide"
+        >
+          Launch Agent
+        </a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <!-- HERO -->
+      <section class="hero relative overflow-hidden">
+        <div class="hero-plane" aria-hidden="true">
+          <img src="banner.png" alt="" />
+          <div class="hero-veil"></div>
+          <div class="hero-scan"></div>
+        </div>
+
+        <div class="hero-content mx-auto w-full max-w-7xl px-4 sm:px-6">
+          <div class="max-w-3xl">
+            <p class="font-display brand-mark text-5xl font-extrabold leading-[0.95] text-agent-signal sm:text-6xl lg:text-7xl">
+              Robinhood<br />Trading Agent
+            </p>
+
+            <h1
+              class="mt-5 font-display text-3xl font-bold leading-tight tracking-tight text-agent-mist sm:text-4xl lg:text-5xl"
+            >
+              Autonomous aim. On-chain execution.
+            </h1>
+
+            <p
+              class="mt-5 max-w-xl text-base font-semibold leading-relaxed text-agent-mist/80 sm:text-lg"
+            >
+              An AI trading agent that scans tokenized equities, locks signal, and routes
+              liquidity across Robinhood Chain.
+            </p>
+
+            <div class="mt-8 flex flex-wrap gap-3">
+              <a
+                href="https://app.uniswap.org/swap?chain=robinhood&outputCurrency=0xcomingsoon"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-signal inline-flex items-center gap-2 rounded-md px-7 py-3.5 text-base font-extrabold uppercase tracking-wide"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" fill="currentColor" />
+                  <path
+                    d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                Deploy Now
+              </a>
+              <a
+                href="#agent"
+                class="btn-ghost inline-flex items-center gap-2 rounded-md px-7 py-3.5 text-base font-extrabold uppercase tracking-wide text-agent-mist"
+              >
+                See How It Thinks
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Marquee -->
+      <div class="overflow-hidden border-y border-agent-signal/20 bg-agent-signal py-3 text-agent-ink">
+        <div
+          class="marquee-track flex w-max whitespace-nowrap font-mono text-sm font-semibold tracking-wider sm:text-base"
+        >
+          <span
+            >AGENT ONLINE &nbsp;◆&nbsp; SCAN → SIGNAL → EXECUTE &nbsp;◆&nbsp; TOKENIZED
+            EQUITIES &nbsp;◆&nbsp; ROBINHOOD CHAIN &nbsp;◆&nbsp; AUTONOMOUS ROUTING
+            &nbsp;◆&nbsp; LIVE PRICE FEED &nbsp;◆&nbsp; ROBINHOOD TRADING AGENT
+            &nbsp;◆&nbsp;&nbsp;</span
+          >
+          <span aria-hidden="true"
+            >AGENT ONLINE &nbsp;◆&nbsp; SCAN → SIGNAL → EXECUTE &nbsp;◆&nbsp; TOKENIZED
+            EQUITIES &nbsp;◆&nbsp; ROBINHOOD CHAIN &nbsp;◆&nbsp; AUTONOMOUS ROUTING
+            &nbsp;◆&nbsp; LIVE PRICE FEED &nbsp;◆&nbsp; ROBINHOOD TRADING AGENT
+            &nbsp;◆&nbsp;&nbsp;</span
+          >
+        </div>
+      </div>
+
+      <!-- AGENT -->
+      <section id="agent" class="agent-grid px-4 py-24 sm:px-6 lg:py-28">
+        <div class="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-2">
+          <div class="reveal order-2 lg:order-1">
+            <div class="agent-terminal relative overflow-hidden rounded-xl p-5 sm:p-6">
+              <div class="mb-4 flex items-center gap-2 border-b border-agent-signal/15 pb-3">
+                <span class="pulse-dot h-2 w-2 rounded-full bg-agent-signal"></span>
+                <span class="font-mono text-xs uppercase tracking-[0.2em] text-agent-signal status-pulse"
+                  >agent.runtime — active</span
+                >
+              </div>
+              <div class="space-y-2 text-sm leading-relaxed text-agent-mist/85" id="agent-log">
+                <p><span class="text-agent-signal">01</span> ingest market feed…</p>
+                <p><span class="text-agent-signal">02</span> score tokenized equity signals…</p>
+                <p><span class="text-agent-signal">03</span> route cross-chain liquidity…</p>
+                <p><span class="text-agent-signal">04</span> lock execution path…</p>
+                <p class="text-agent-glow">
+                  <span class="text-agent-signal">ok</span> aim acquired — waiting for deploy
+                  <span class="terminal-cursor" aria-hidden="true"></span>
+                </p>
+              </div>
+              <div
+                class="mt-6 overflow-hidden rounded-lg border border-agent-signal/25"
+              >
+                <img
+                  src="memes/meme-aim.svg"
+                  alt="Agent aim visualization"
+                  class="aspect-square w-full object-cover opacity-90"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="reveal order-1 lg:order-2">
+            <p class="section-label">The Agent</p>
+            <h2 class="mt-3 font-display text-4xl font-extrabold tracking-tight text-agent-mist sm:text-5xl lg:text-6xl">
+              Always scanning.<br />
+              <span class="text-agent-signal">Never idle.</span>
+            </h2>
+            <div class="signal-rule my-6 w-24"></div>
+            <p class="text-lg font-semibold leading-relaxed text-agent-mist/75">
+              Robinhood Trading Agent is the autonomous layer for tokenized equities —
+              reading live price feeds, ranking opportunity, and pushing capital where
+              friction is lowest.
+            </p>
+            <p class="mt-4 text-lg font-semibold leading-relaxed text-agent-mist/75">
+              Built for Robinhood Chain: maximum liquidity, minimum latency, human-readable
+              intent in / machine-readable execution out.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SIGNAL / MCP -->
+      <section
+        id="signal"
+        class="border-y border-agent-signal/15 bg-agent-panel/40 px-4 py-24 sm:px-6"
+      >
+        <div class="mx-auto grid max-w-6xl items-start gap-12 lg:grid-cols-2 lg:gap-16">
+          <div class="reveal">
+            <p class="section-label">Official Signal</p>
+            <h2 class="mt-3 font-display text-4xl font-extrabold tracking-tight text-agent-mist sm:text-5xl lg:text-6xl">
+              Plug into the<br />
+              <span class="text-agent-signal">Robinhood MCP</span>
+            </h2>
+            <div class="signal-rule my-6 w-24"></div>
+            <p class="text-lg font-semibold leading-relaxed text-agent-mist/75">
+              Robinhood shipped an MCP server for agentic platforms — connect in under a
+              minute and wire trading intent straight into your agent stack.
+            </p>
+            <p class="mt-4 text-lg font-semibold leading-relaxed text-agent-mist/75">
+              This is the same pipeline Robinhood Trading Agent rides: official tools,
+              live market access, autonomous execution.
+            </p>
+            <a
+              href="https://x.com/RobinhoodApp/status/2079195919904383321"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-ghost mt-8 inline-flex items-center gap-2 rounded-md px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-agent-mist"
+            >
+              View on X ↗
+            </a>
+          </div>
+
+          <div class="reveal tweet-embed">
+            <blockquote class="twitter-tweet" data-theme="dark" data-dnt="true">
+              <p lang="en" dir="ltr">
+                Add the Robinhood MCP server to your agentic platform. Instructions vary by
+                platform. Find yours here:
+                <a href="https://t.co/7mCYxOSuOl">https://t.co/7mCYxOSuOl</a>
+                <br /><br />
+                The whole setup takes under a minute.
+                <a href="https://t.co/tR6oIlrnEn">pic.twitter.com/tR6oIlrnEn</a>
+              </p>
+              &mdash; Robinhood (@RobinhoodApp)
+              <a
+                href="https://x.com/RobinhoodApp/status/2079195919904383321?ref_src=twsrc%5Etfw"
+                >July 20, 2026</a
+              >
+            </blockquote>
+          </div>
+        </div>
+      </section>
+
+      <!-- CAPABILITIES -->
+      <section
+        id="capabilities"
+        class="border-y border-agent-signal/15 bg-agent-panel/50 px-4 py-24 sm:px-6"
+      >
+        <div class="mx-auto max-w-7xl">
+          <div class="reveal mx-auto max-w-2xl text-center">
+            <p class="section-label">Capabilities</p>
+            <h2 class="mt-3 font-display text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
+              What the <span class="text-agent-signal">agent</span> does
+            </h2>
+            <p class="mt-4 text-base font-semibold text-agent-mist/65">
+              One loop: scan markets, score signal, execute on-chain.
+            </p>
+          </div>
+
+          <div class="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <article class="reveal capability rounded-xl p-5">
+              <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-agent-signal">
+                01 · Scan
+              </p>
+              <h3 class="mt-3 font-display text-2xl font-bold tracking-tight">Market Radar</h3>
+              <p class="mt-2 text-sm font-semibold leading-relaxed text-agent-mist/65">
+                Continuously ingests tokenized equity feeds and surfaces live opportunity.
+              </p>
+            </article>
+
+            <article class="reveal capability rounded-xl p-5 sm:mt-6">
+              <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-agent-signal">
+                02 · Score
+              </p>
+              <h3 class="mt-3 font-display text-2xl font-bold tracking-tight">Signal Engine</h3>
+              <p class="mt-2 text-sm font-semibold leading-relaxed text-agent-mist/65">
+                Ranks on-chain price vs real market price to lock high-confidence aims.
+              </p>
+            </article>
+
+            <article class="reveal capability rounded-xl p-5">
+              <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-agent-signal">
+                03 · Route
+              </p>
+              <h3 class="mt-3 font-display text-2xl font-bold tracking-tight">Liquidity Path</h3>
+              <p class="mt-2 text-sm font-semibold leading-relaxed text-agent-mist/65">
+                Cross-chain routing with max liquidity and min friction on Robinhood Chain.
+              </p>
+            </article>
+
+            <article class="reveal capability rounded-xl p-5 sm:mt-6">
+              <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-agent-signal">
+                04 · Execute
+              </p>
+              <h3 class="mt-3 font-display text-2xl font-bold tracking-tight">Autonomous Swap</h3>
+              <p class="mt-2 text-sm font-semibold leading-relaxed text-agent-mist/65">
+                Turns intent into on-chain action — deploy the agent, confirm, and go live.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- TOKENOMICS -->
+      <section id="tokenomics" class="px-4 py-24 sm:px-6 lg:py-28">
+        <div class="mx-auto max-w-6xl">
+          <div class="reveal text-center">
+            <p class="section-label">Tokenomics</p>
+            <h2 class="mt-3 font-display text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
+              Fuel for the <span class="text-agent-signal">runtime</span>
+            </h2>
+            <p class="mx-auto mt-4 max-w-xl text-base font-semibold text-agent-mist/65">
+              Clean supply. Zero tax. Full liquidity — built for agent throughput.
+            </p>
+          </div>
+
+          <div class="reveal mx-auto mt-12 grid max-w-4xl gap-4 sm:grid-cols-3">
+            <div class="stat-panel rounded-xl px-5 py-7 text-center">
+              <p class="font-mono text-xs font-semibold uppercase tracking-[0.25em] text-agent-mist/45">
+                Ticker
+              </p>
+              <p class="mt-2 font-display text-3xl font-extrabold tracking-tight text-agent-signal sm:text-4xl">
+                Dregwise
+              </p>
+            </div>
+            <div class="stat-panel rounded-xl px-5 py-7 text-center">
+              <p class="font-mono text-xs font-semibold uppercase tracking-[0.25em] text-agent-mist/45">
+                Total Supply
+              </p>
+              <p class="mt-2 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">1B</p>
+              <p class="mt-1 text-sm font-bold text-agent-mist/45">1,000,000,000</p>
+            </div>
+            <div class="stat-panel rounded-xl px-5 py-7 text-center">
+              <p class="font-mono text-xs font-semibold uppercase tracking-[0.25em] text-agent-mist/45">
+                Tax
+              </p>
+              <p class="mt-2 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">0 / 0</p>
+              <p class="mt-1 text-sm font-bold text-agent-mist/45">Buy / Sell</p>
+            </div>
+          </div>
+
+          <div
+            class="reveal mx-auto mt-14 flex max-w-3xl flex-col items-center justify-center gap-10 sm:flex-row"
+          >
+            <div class="tok-ring float-slow shrink-0">
+              <div class="tok-ring-inner">
+                <p class="font-display text-5xl font-extrabold leading-none text-agent-signal">100%</p>
+                <p class="mt-1 font-mono text-xs font-semibold uppercase tracking-wider text-agent-mist/60">
+                  Liquidity
+                </p>
+              </div>
+            </div>
+            <div
+              class="w-full max-w-[260px] overflow-hidden rounded-xl border border-agent-signal/30"
+            >
+              <img
+                src="memes/meme-liquidity.svg"
+                alt="Agent liquidity signal"
+                class="aspect-square w-full object-cover"
+                loading="lazy"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DEPLOY -->
+      <section
+        id="deploy"
+        class="border-y border-agent-signal/15 bg-agent-ink px-4 py-24 sm:px-6 lg:py-28"
+      >
+        <div class="mx-auto max-w-7xl">
+          <div class="reveal text-center">
+            <p class="section-label">Deploy</p>
+            <h2 class="mt-3 font-display text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
+              Bring the agent <span class="text-agent-signal">online</span>
+            </h2>
+            <p class="mx-auto mt-4 max-w-xl text-base font-semibold text-agent-mist/65">
+              Four steps from wallet to autonomous routing on Robinhood Chain.
+            </p>
+          </div>
+
+          <div class="mt-14 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+            <article class="deploy-step reveal rounded-xl p-6">
+              <div
+                class="mb-5 grid h-14 w-14 place-items-center rounded-lg border border-agent-signal/30 bg-white"
+              >
+                <img src="icons/metamask.svg" alt="MetaMask" class="h-9 w-9" />
+              </div>
+              <p class="font-mono text-sm text-agent-signal/50">01</p>
+              <h3 class="mt-1 font-display text-2xl font-bold tracking-tight">Get a Wallet</h3>
+              <p class="mt-3 text-sm font-semibold leading-relaxed text-agent-mist/65">
+                Set up MetaMask or any Web3 wallet and keep your recovery phrase safe.
+              </p>
+            </article>
+
+            <article class="deploy-step reveal rounded-xl p-6">
+              <div
+                class="mb-5 grid h-14 w-14 place-items-center overflow-hidden rounded-lg border border-agent-signal/30"
+              >
+                <img
+                  src="icons/robinhood-chain.png"
+                  alt="Robinhood Chain"
+                  class="h-full w-full object-cover"
+                />
+              </div>
+              <p class="font-mono text-sm text-agent-signal/50">02</p>
+              <h3 class="mt-1 font-display text-2xl font-bold tracking-tight">Add Robinhood</h3>
+              <p class="mt-3 text-sm font-semibold leading-relaxed text-agent-mist/65">
+                Connect to Robinhood Chain, then fund with ETH for gas and agent deployment.
+              </p>
+            </article>
+
+            <article class="deploy-step reveal rounded-xl p-6">
+              <div
+                class="mb-5 grid h-14 w-14 place-items-center overflow-hidden rounded-lg border border-agent-signal/30 bg-black"
+              >
+                <img
+                  src="icons/uniswap.png"
+                  alt="Uniswap"
+                  class="h-full w-full object-cover"
+                />
+              </div>
+              <p class="font-mono text-sm text-agent-signal/50">03</p>
+              <h3 class="mt-1 font-display text-2xl font-bold tracking-tight">Open Uniswap</h3>
+              <p class="mt-3 text-sm font-semibold leading-relaxed text-agent-mist/65">
+                Tap Deploy Now, connect your wallet, and paste the official Dregwise contract.
+              </p>
+            </article>
+
+            <article class="deploy-step reveal rounded-xl border-agent-signal/40 p-6">
+              <div
+                class="mb-5 grid h-14 w-14 place-items-center overflow-hidden rounded-lg border border-agent-signal/50 bg-agent-signal"
+              >
+                <img src="logo.png" alt="Robinhood Trading Agent" class="h-full w-full object-cover" />
+              </div>
+              <p class="font-mono text-sm text-agent-signal/50">04</p>
+              <h3 class="mt-1 font-display text-2xl font-bold tracking-tight">Swap &amp; Run</h3>
+              <p class="mt-3 text-sm font-semibold leading-relaxed text-agent-mist/65">
+                Confirm the swap — the agent goes live and starts scanning for signal.
+              </p>
+            </article>
+          </div>
+
+          <div class="reveal mt-12 flex justify-center">
+            <a
+              href="https://app.uniswap.org/swap?chain=robinhood&outputCurrency=0xcomingsoon"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-signal inline-flex items-center gap-3 rounded-md px-8 py-4 text-lg font-extrabold uppercase tracking-wide"
+            >
+              Launch Agent
+              <img
+                src="logo.png"
+                alt=""
+                class="h-8 w-8 rounded-md border border-agent-ink/30 object-cover"
+                aria-hidden="true"
+              />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONTRACT -->
+      <section class="px-4 py-24 sm:px-6">
+        <div class="reveal mx-auto max-w-4xl text-center">
+          <p class="section-label">Contract</p>
+          <h2 class="mt-3 font-display text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
+            Official <span class="text-agent-signal">CA</span>
+          </h2>
+          <p class="mt-4 text-base font-semibold text-agent-mist/65">
+            Always verify the contract before deploying capital to the agent.
+          </p>
+          <div
+            class="mx-auto mt-8 flex max-w-3xl items-center gap-3 rounded-xl border border-agent-signal/25 bg-agent-panel/80 p-3 pl-5 backdrop-blur-md"
+          >
+            <code
+              id="contract-address"
+              class="min-w-0 flex-1 truncate text-left font-mono text-base font-semibold text-agent-mist sm:text-lg"
+              >0xcomingsoon</code
+            >
+            <button
+              id="copy-contract"
+              type="button"
+              class="btn-signal shrink-0 rounded-lg px-5 py-3 font-extrabold uppercase tracking-wide"
+            >
+              Copy CA
+            </button>
+          </div>
+          <p
+            id="copy-status"
+            class="mt-4 h-6 font-bold text-agent-signal"
+            role="status"
+            aria-live="polite"
+          ></p>
+        </div>
+      </section>
+
+      <!-- CHART -->
+      <section id="chart" class="border-t border-agent-signal/15 bg-agent-grid/40 px-4 py-24 sm:px-6">
+        <div class="mx-auto max-w-7xl">
+          <div
+            class="reveal mb-9 flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-end"
+          >
+            <div>
+              <p class="section-label">Live Feed</p>
+              <h2 class="mt-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
+                Agent <span class="text-agent-signal">chart</span>
+              </h2>
+            </div>
+            <a
+              href="https://dexscreener.com/robinhood/0xcomingsoon"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-ghost rounded-md px-5 py-3 text-sm font-extrabold uppercase tracking-wide text-agent-mist"
+              >Open DexScreener ↗</a
+            >
+          </div>
+          <div
+            class="reveal overflow-hidden rounded-xl border border-agent-signal/25 bg-[#050a08] shadow-[0_0_60px_#00e8a012]"
+          >
+            <iframe
+              title="Robinhood Trading Agent live DexScreener chart"
+              src="https://dexscreener.com/robinhood/0xcomingsoon?embed=1&theme=dark&trades=0&info=0"
+              class="h-[600px] w-full"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+            ></iframe>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-agent-signal/15 bg-agent-ink px-4 py-10 sm:px-6">
+      <div
+        class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 text-center sm:flex-row sm:text-left"
+      >
+        <div class="flex items-center gap-3">
+          <img
+            src="logo.png"
+            alt=""
+            class="h-12 w-12 rounded-lg border border-agent-signal/40 object-cover"
+            aria-hidden="true"
+          />
+          <div>
+            <p class="font-display text-xl font-extrabold tracking-tight text-agent-signal sm:text-2xl">
+              Dregwise
+            </p>
+            <p class="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-agent-mist/45">
+              Scan · Signal · Execute
+            </p>
+          </div>
+        </div>
+        <a
+          href="https://x.com/DregwiseRH"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="grid h-11 w-11 place-items-center overflow-hidden rounded-full border border-agent-mist/25 bg-[#111] transition hover:border-agent-signal"
+          aria-label="X Community"
+        >
+          <img src="x.png" alt="X" class="h-full w-full object-cover" />
+        </a>
+      </div>
+    </footer>
+
+    <script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>
+
+    <!-- Agent cursor -->
+    <div id="agent-cursor" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="32" cy="32" r="10" stroke="#00E8A0" stroke-width="3" />
+        <circle cx="32" cy="32" r="3" fill="#00E8A0" />
+        <path d="M32 8 V16 M32 48 V56 M8 32 H16 M48 32 H56" stroke="#00E8A0" stroke-width="3" stroke-linecap="round" />
+      </svg>
+    </div>
+
+    <script>
+      const NODE_SVG = `
+        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="32" cy="32" r="14" fill="none" stroke="currentColor" stroke-width="4"/>
+          <circle cx="32" cy="32" r="5" fill="currentColor"/>
+          <path d="M32 6 V16 M32 48 V58 M6 32 H16 M48 32 H58" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+        </svg>`;
+      const NODE_COLORS = ["#00E8A0", "#5CFFC8", "#1AD98A", "#E8FFF6"];
+
+      const copyButton = document.getElementById("copy-contract");
+      const copyStatus = document.getElementById("copy-status");
+      const contractAddress = document
+        .getElementById("contract-address")
+        .textContent.trim();
+      const agentCursor = document.getElementById("agent-cursor");
+
+      function stampNode(x, y) {
+        const stamp = document.createElement("div");
+        stamp.className = "node-stamp";
+        stamp.style.left = `${x}px`;
+        stamp.style.top = `${y}px`;
+        stamp.style.color =
+          NODE_COLORS[Math.floor(Math.random() * NODE_COLORS.length)];
+        stamp.innerHTML = NODE_SVG;
+        document.body.appendChild(stamp);
+        stamp.addEventListener("animationend", () => stamp.remove());
+      }
+
+      document.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("a, button, input, textarea, iframe")) return;
+        stampNode(e.clientX, e.clientY);
+        agentCursor.classList.add("is-press");
+        setTimeout(() => agentCursor.classList.remove("is-press"), 140);
+      });
+
+      if (window.matchMedia("(pointer: fine)").matches) {
+        window.addEventListener("pointermove", (event) => {
+          agentCursor.style.left = `${event.clientX}px`;
+          agentCursor.style.top = `${event.clientY}px`;
+        });
+
+        document.querySelectorAll("a, button, img").forEach((element) => {
+          element.addEventListener("pointerenter", () =>
+            agentCursor.classList.add("is-hovering")
+          );
+          element.addEventListener("pointerleave", () =>
+            agentCursor.classList.remove("is-hovering")
+          );
+        });
+      }
+
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("visible");
+              io.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.12 }
+      );
+      document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+
+      copyButton.addEventListener("click", async () => {
+        const rect = copyButton.getBoundingClientRect();
+        stampNode(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        try {
+          await navigator.clipboard.writeText(contractAddress);
+          copyButton.textContent = "Copied!";
+          copyStatus.textContent = "Signal locked — contract copied.";
+        } catch {
+          const textArea = document.createElement("textarea");
+          textArea.value = contractAddress;
+          document.body.appendChild(textArea);
+          textArea.select();
+          document.execCommand("copy");
+          textArea.remove();
+          copyButton.textContent = "Copied!";
+          copyStatus.textContent = "Signal locked — contract copied.";
+        }
+        setTimeout(() => {
+          copyButton.textContent = "Copy CA";
+          copyStatus.textContent = "";
+        }, 2200);
+      });
+    </script>
+  </body>
+</html>
