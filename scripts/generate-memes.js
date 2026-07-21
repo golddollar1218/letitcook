@@ -144,7 +144,7 @@ const memes = [
       <text x="400" y="155" text-anchor="middle" fill="${SIGNAL}" font-family="Arial Black, Impact, sans-serif" font-size="44">MIN FRICTION</text>
       <image href="${logoUri}" x="250" y="220" width="300" height="300"/>
       <rect x="140" y="580" width="520" height="100" rx="12" fill="${SIGNAL}"/>
-      <text x="400" y="645" text-anchor="middle" fill="${DARK}" font-family="Arial Black, Impact, sans-serif" font-size="36">$Dregwise</text>
+      <text x="400" y="645" text-anchor="middle" fill="${DARK}" font-family="Arial Black, Impact, sans-serif" font-size="36">$Letitcook</text>
     `
       ),
   },
